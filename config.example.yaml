@@ -7,6 +7,14 @@
 # Used when a call names no provider. Must be an enabled provider.
 default_provider: glm
 
+# Caps on the files a call passes in `context_files`, in characters. A cut
+# file keeps a marker, and the answer starts with a warning naming it.
+context_files:
+  max_file_chars: 20000
+  # Total for all the files of one call. Default: twice the provider's
+  # context_window_tokens, so the files fill about half of its window.
+  # max_total_chars: 40000
+
 # Each backend arrives with its own PR; until it is there the server
 # refuses to start on a provider that names it.
 
