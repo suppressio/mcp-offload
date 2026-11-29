@@ -18,7 +18,7 @@ npm install
 
 ## Use
 
-Set the providers in `~/.config/mcp-offload/config.yaml`, then register the server in the client:
+Copy [config.example.yaml](config.example.yaml) to `~/.config/mcp-offload/config.yaml` and set the providers (keys stay in the environment, as `env:NAME` references), then register the server in the client:
 
 ```bash
 claude mcp add offload -- node /path/to/mcp-offload/dist/mcp-offload.js
