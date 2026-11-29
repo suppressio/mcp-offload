@@ -2,7 +2,7 @@
 // read on this machine, content passed by the caller, the character caps and
 // the check against the provider's context window.
 
-import { closeSync, openSync, readSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readSync } from "node:fs";
 import { homedir } from "node:os";
 
 import { OffloadError, type Limits } from "./provider";
@@ -93,12 +93,15 @@ function expandHome(file: string): string {
   return file === "~" || file.startsWith("~/") ? homedir() + file.slice(1) : file;
 }
 
-// Reads the head of the file only: a huge file or a device must not fill the memory.
-// 4 bytes per code point at most, so this many bytes always hold the characters kept.
+// Reads the head of the file only: a huge file must not fill the memory. 4 bytes
+// per code point at most, so this many bytes always hold the characters kept.
+// Opened without blocking and checked to be a regular file: a FIFO with no
+// writer or a device would hang the server, which is single-threaded.
 function readLocal(file: string, maxFileChars: number): { readonly content: string; readonly error: undefined } | { readonly content: undefined; readonly error: string } {
   let fd: number | undefined;
   try {
-    fd = openSync(expandHome(file), "r");
+    fd = openSync(expandHome(file), constants.O_RDONLY | constants.O_NONBLOCK);
+    if (!fstatSync(fd).isFile()) return { content: undefined, error: "not a regular file" };
     const buffer = Buffer.alloc(4 * maxFileChars + 4);
     const read = readSync(fd, buffer, 0, buffer.length, 0);
     // Invalid UTF-8 is replaced, not refused.

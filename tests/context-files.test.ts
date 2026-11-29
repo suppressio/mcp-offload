@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -55,6 +56,16 @@ void test("context files: paths and { path, content } entries mix; ~ is expanded
     assert.equal(blocks[6], `## File: ${missing}\n[file not found or not readable: ENOENT]`);
   } finally {
     process.env.HOME = previousHome;
+  }
+});
+
+void test("context files: a FIFO or a device is not read (the read could block); it gets the inline marker", (): void => {
+  const fifo = path.join(mkdtempSync(path.join(tmpdir(), "mcp-offload-fifo-")), "pipe");
+  execFileSync("mkfifo", [fifo]);
+  for (const file of [fifo, "/dev/zero"]) {
+    const { prompt, files } = buildContextPrompt("t", [file], DEFAULTS);
+    assert.deepEqual(files, []);
+    assert.ok(prompt.includes(`## File: ${file}\n[file not found or not readable: not a regular file]`), prompt);
   }
 });
 
