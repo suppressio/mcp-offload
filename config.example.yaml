@@ -1,0 +1,28 @@
+# mcp-offload configuration. Path: MCP_OFFLOAD_CONFIG, default
+# ~/.config/mcp-offload/config.yaml
+#
+# Secrets never go in this file: write `env:NAME` and put the value in the
+# environment of the process that runs the server.
+
+# Used when a call names no provider. Must be an enabled provider.
+default_provider: glm
+
+# Each backend arrives with its own PR; until it is there the server
+# refuses to start on a provider that names it.
+
+providers:
+  glm:
+    backend: pi-cli
+    # One line for the agent: when to delegate to this provider.
+    role: GLM 5.x through the Pi CLI on the z.ai Coding Plan
+    billing: subscription
+    via: local
+    # Optional: where the backend's binary is, when it is not on PATH.
+    # bin: /usr/local/bin/pi
+
+  ollama:
+    backend: ollama
+    role: local models, free, for small mechanical tasks
+    billing: usage
+    limits:
+      context_window_tokens: 8192

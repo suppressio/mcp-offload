@@ -1,0 +1,39 @@
+{
+  "name": "mcp-offload",
+  "version": "0.1.0",
+  "description": "MCP server that lets agents delegate work to other LLMs (Ollama, Codex, Claude, GLM) through pluggable providers",
+  "type": "commonjs",
+  "main": "dist/mcp-offload.js",
+  "bin": {
+    "mcp-offload": "dist/mcp-offload.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/mcp-offload.js",
+    "dev": "tsx src/mcp-offload.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "node --import tsx --test",
+    "validate": "npm run typecheck && npm run lint && npm test",
+    "prepare": "npm run build"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.1",
+    "yaml": "^2.8.1",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.1",
+    "eslint": "^10.10.0",
+    "tsx": "^4.23.13",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.70.0"
+  },
+  "keywords": ["mcp", "llm", "offload", "typescript"],
+  "author": "Daniele",
+  "license": "MIT"
+}
