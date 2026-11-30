@@ -9,6 +9,7 @@ import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 
 import { backendMeta } from "./backends";
+import type { ContextFilesSettings } from "./context-files";
 import type { Limits } from "./provider";
 
 export const DEFAULT_CONFIG_PATH = path.join(homedir(), ".config", "mcp-offload", "config.yaml");
@@ -38,6 +39,8 @@ export interface Config {
   readonly path: string;
   /** The provider used when a call names none. Always an enabled provider. */
   readonly defaultProvider: string;
+  /** Caps on the `context_files` of `delegate`. */
+  readonly contextFiles: ContextFilesSettings;
   readonly providers: Readonly<Record<string, ProviderConfig>>;
 }
 
@@ -50,6 +53,15 @@ export class ConfigError extends Error {
 }
 
 const positiveInt = z.number().int().positive();
+
+// The total is left open: it derives from the provider's context window (see `contextCaps`).
+const contextFilesSchema = z
+  .object({
+    max_file_chars: positiveInt.default(20_000),
+    max_total_chars: positiveInt.optional(),
+  })
+  .default({});
+export type ContextFilesYaml = z.infer<typeof contextFilesSchema>;
 
 const limitsSchema = z
   .object({
@@ -75,6 +87,7 @@ export type ProviderYaml = z.infer<typeof providerSchema>;
 
 const configSchema = z.object({
   default_provider: z.string().min(1),
+  context_files: contextFilesSchema,
   providers: z.record(providerSchema).refine((p) => Object.keys(p).length > 0, "at least one provider"),
 });
 
@@ -173,7 +186,15 @@ export function loadConfig(
     throw new ConfigError(`default_provider "${data.default_provider}" is disabled`);
   }
 
-  return { path: file, defaultProvider: data.default_provider, providers };
+  return {
+    path: file,
+    defaultProvider: data.default_provider,
+    contextFiles: {
+      maxFileChars: data.context_files.max_file_chars,
+      maxTotalChars: data.context_files.max_total_chars,
+    },
+    providers,
+  };
 }
 
 /**

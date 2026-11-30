@@ -13,6 +13,8 @@ export const FAKE_MODELS: readonly ModelInfo[] = [
 export interface FakeOptions {
   /** The text every call answers; default `FAKE <provider id>: <prompt>`. */
   readonly text?: string;
+  /** Reports `inputTruncated` when the prompt is longer, as a backend that cut the input to fit its window. */
+  readonly truncate_over_chars?: number;
 }
 
 /** What the fake throws on a bad input; `FakeProvider.translateError` turns it into an `OffloadError`. */
@@ -32,7 +34,8 @@ export class FakeProvider implements Provider {
   constructor(
     readonly id: string,
     private readonly text: string | undefined,
-    limits: Limits
+    limits: Limits,
+    private readonly truncateOverChars: number | undefined
   ) {
     this.limits = limits;
   }
@@ -49,10 +52,17 @@ export class FakeProvider implements Provider {
     options.onProgress("fake: starting");
     options.onProgress("fake: done");
     const text = this.text ?? `FAKE ${this.id}: ${request.prompt}`;
+    const truncateOverChars = this.truncateOverChars;
+    const inputTruncated = truncateOverChars !== undefined && request.prompt.length > truncateOverChars;
     return Promise.resolve({
       text,
-      usage: { inputTokens: request.prompt.length, outputTokens: text.length, cachedInputTokens: undefined, reasoningOutputTokens: undefined },
-      inputTruncated: undefined,
+      usage: {
+        inputTokens: inputTruncated ? truncateOverChars : request.prompt.length,
+        outputTokens: text.length,
+        cachedInputTokens: undefined,
+        reasoningOutputTokens: undefined,
+      },
+      inputTruncated: inputTruncated ? true : undefined,
     });
   }
 
@@ -69,5 +79,11 @@ export function createFakeProvider(context: {
   readonly options: Readonly<Record<string, string | number | boolean>>;
 }): Provider {
   const text = context.options.text;
-  return new FakeProvider(context.id, typeof text === "string" ? text : undefined, context.limits);
+  const { truncate_over_chars: truncateOverChars } = context.options;
+  return new FakeProvider(
+    context.id,
+    typeof text === "string" ? text : undefined,
+    context.limits,
+    typeof truncateOverChars === "number" ? truncateOverChars : undefined
+  );
 }

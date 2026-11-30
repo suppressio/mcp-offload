@@ -10,6 +10,13 @@ export function writeConfig(yaml: string): string {
   return file;
 }
 
+// Writes a file to a temp directory and returns its path.
+export function tempFile(name: string, content: string | Buffer): string {
+  const file = path.join(mkdtempSync(path.join(tmpdir(), "mcp-offload-file-")), name);
+  writeFileSync(file, content);
+  return file;
+}
+
 export const FAKE_CONFIG = `
 default_provider: fake-a
 providers:

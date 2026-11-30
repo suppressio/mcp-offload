@@ -5,12 +5,18 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 
 import type { Config } from "./config";
+import { buildContextPrompt, contextCaps, type ContextFile, contextWarning, inputTooLarge } from "./context-files";
 import { type DelegateOptions, OffloadError, type ModelInfo, type Provider, type Usage } from "./provider";
 import type { Registry } from "./registry";
 
 const PROVIDER_ARG = "Provider to use; default: the server's default provider.";
 const MODEL_ARG = "Model id from `list_models`; unset: the provider's default.";
 const EFFORT_ARG = "Reasoning effort, one of the model's `efforts` in `list_models`.";
+const CONTEXT_FILES_ARG =
+  "Files the provider needs, so their content never enters your context: a path on this machine (the server reads " +
+  "it) or { path, content }. Cut files are marked, and the answer then starts with a warning that names them.";
+
+const contextFileSchema = z.union([z.string().min(1), z.object({ path: z.string().min(1), content: z.string() })]);
 
 function providerEnum(registry: Registry): z.ZodEnum<[string, ...string[]]> {
   return z.enum(registry.ids as [string, ...string[]]);
@@ -73,6 +79,18 @@ function pickProvider(registry: Registry, id: string | undefined): Provider {
   return registry.get(id) ?? registry.getDefault();
 }
 
+// A provider on another host cannot be given paths: the files are not there.
+function refuseRemotePaths(config: Config, provider: Provider, files: readonly ContextFile[]): void {
+  if (config.providers[provider.id]?.via !== "lan") return;
+  const path = files.find((file) => typeof file === "string");
+  if (path === undefined) return;
+  throw new OffloadError(
+    "context",
+    `Provider "${provider.id}" runs on another host and cannot read files on this machine: ` +
+      `pass the content instead ({ path, content }), not the path "${path}".`
+  );
+}
+
 const usageSchema = z.object({
   inputTokens: z.number(),
   outputTokens: z.number(),
@@ -97,6 +115,7 @@ export function createServer(config: Config, registry: Registry): McpServer {
         "for the calling model; each provider's line in the instructions says when to pick it.",
       inputSchema: {
         prompt: z.string().min(1).describe("The whole task: context, question, constraints."),
+        context_files: z.array(contextFileSchema).optional().describe(CONTEXT_FILES_ARG),
         provider: provider.optional().describe(PROVIDER_ARG),
         model: z.string().min(1).optional().describe(MODEL_ARG),
         effort: z.string().min(1).optional().describe(EFFORT_ARG),
@@ -124,14 +143,23 @@ export function createServer(config: Config, registry: Registry): McpServer {
               });
             };
       try {
+        const files = args.context_files ?? [];
+        refuseRemotePaths(config, p, files);
+        const caps = contextCaps(config.contextFiles, p.limits);
+        const context = buildContextPrompt(args.prompt, files, caps);
+        // Refused here, before the queue and the backend, so the caller learns at once what to cut.
+        const tooLarge = inputTooLarge(context.chars, p.limits, context.files);
+        if (tooLarge !== undefined) throw tooLarge;
         const result = await p.delegate(
-          { prompt: args.prompt, model: args.model, effort: args.effort },
+          { prompt: context.prompt, model: args.model, effort: args.effort },
           { signal: extra.signal, onProgress }
         );
         const structured: Record<string, unknown> = { provider: p.id, text: result.text, usage: result.usage };
         if (result.inputTruncated !== undefined) structured.inputTruncated = result.inputTruncated;
-        const note = result.inputTruncated ? "\n\nNote: part of the input was cut to fit the context window." : "";
-        return textResult(`${result.text}\n\n[${p.id}: ${usageToText(result.usage)}]${note}`, structured);
+        return textResult(
+          `${contextWarning(context.report, result.inputTruncated, caps)}${result.text}\n\n[${p.id}: ${usageToText(result.usage)}]`,
+          structured
+        );
       } catch (error) {
         return errorResult(p, error);
       }

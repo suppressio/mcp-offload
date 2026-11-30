@@ -23,6 +23,7 @@ npm run build        # dist/
   - `config.ts`: il file YAML (`MCP_OFFLOAD_CONFIG`, default `~/.config/mcp-offload/config.yaml`), il suo schema, i riferimenti `env:NAME` e i controlli all'avvio.
   - `provider.ts`: l'interfaccia `Provider`, `ModelInfo`, `DelegateResult` ed `OffloadError`.
   - `backends.ts`: i backend conosciuti e come se ne carica l'implementazione.
+  - `context-files.ts`: i `context_files` di `delegate`, costruiti una volta sola per ogni backend: percorsi letti qui o contenuto dal chiamante, limiti di caratteri, un recinto calcolato per file e il controllo sulla finestra di contesto.
   - `registry.ts`: i provider abilitati, istanziati.
   - `server.ts`: il server MCP, le sue istruzioni e i tre tool.
   - `transport.ts`: stdio (`MCP_OFFLOAD_TRANSPORT`, default `stdio`).

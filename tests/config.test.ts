@@ -72,6 +72,19 @@ void test("config: the example file is valid", (): void => {
   assert.ok(config.defaultProvider);
 });
 
+void test("config: context_files caps default to 20,000 per file and no total; explicit values are read", (): void => {
+  const defaults = load("default_provider: a\nproviders:\n  a:\n    backend: fake\n");
+  assert.deepEqual(defaults.contextFiles, { maxFileChars: 20_000, maxTotalChars: undefined });
+  const explicit = load(
+    "default_provider: a\ncontext_files:\n  max_file_chars: 5000\n  max_total_chars: 6000\nproviders:\n  a:\n    backend: fake\n"
+  );
+  assert.deepEqual(explicit.contextFiles, { maxFileChars: 5000, maxTotalChars: 6000 });
+  assert.throws(
+    () => load("default_provider: a\ncontext_files:\n  max_file_chars: 0\nproviders:\n  a:\n    backend: fake\n"),
+    /max_file_chars/
+  );
+});
+
 void test("config: subscription on an API backend warns once with the terms URL, on a CLI backend not", (): void => {
   const config = load(`
 default_provider: sub
